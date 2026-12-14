@@ -13,6 +13,9 @@
     "moduleDetection": "force",
     "noEmit": true,
 
+    /* Chrome extension globals (required with TypeScript 7 + @types/chrome) */
+    "types": ["chrome"],
+
     /* Linting */
     "strict": true,
     "noUnusedLocals": true,

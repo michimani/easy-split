@@ -4,34 +4,34 @@
  */
 
 export type ThumbnailCacheEntry = {
-  dataUrl: string;
-  capturedAt: number;
-  title?: string;
-  url?: string;
-  favIconUrl?: string;
+	dataUrl: string;
+	capturedAt: number;
+	title?: string;
+	url?: string;
+	favIconUrl?: string;
 };
 
 /** In-memory map only; no persistence in this phase. */
 const cache = new Map<number, ThumbnailCacheEntry>();
 
 export function getCachedThumbnail(
-  tabId: number,
+	tabId: number,
 ): ThumbnailCacheEntry | undefined {
-  return cache.get(tabId);
+	return cache.get(tabId);
 }
 
 export function setCachedThumbnail(
-  tabId: number,
-  entry: ThumbnailCacheEntry,
+	tabId: number,
+	entry: ThumbnailCacheEntry,
 ): void {
-  cache.set(tabId, entry);
+	cache.set(tabId, entry);
 }
 
 export function forgetThumbnail(tabId: number): void {
-  cache.delete(tabId);
+	cache.delete(tabId);
 }
 
 /** Optional hook for future tabs.onActivated capture (no-op for MVP). */
 export function installThumbnailCaptureStub(): void {
-  // Intentionally empty until picker + preview ships.
+	// Intentionally empty until picker + preview ships.
 }

@@ -5,25 +5,25 @@ import { installThumbnailCaptureStub } from "./thumbnail-stub";
 const COMMAND_SPLIT = "split-with-neighbor";
 
 async function runSplitWithNeighbor(): Promise<void> {
-  const result = await splitWithNeighbor();
+	const result = await splitWithNeighbor();
 
-  if (result.ok) {
-    await showFeedback("ok", "OK", "Split with the next tab.");
-    return;
-  }
+	if (result.ok) {
+		await showFeedback("ok", "OK", "Split with the next tab.");
+		return;
+	}
 
-  const { badge, message } = failureMessage(result);
-  await showFeedback("error", badge, message);
+	const { badge, message } = failureMessage(result);
+	await showFeedback("error", badge, message);
 }
 
 chrome.action.onClicked.addListener(() => {
-  void runSplitWithNeighbor();
+	void runSplitWithNeighbor();
 });
 
 chrome.commands.onCommand.addListener((command) => {
-  if (command === COMMAND_SPLIT) {
-    void runSplitWithNeighbor();
-  }
+	if (command === COMMAND_SPLIT) {
+		void runSplitWithNeighbor();
+	}
 });
 
 installThumbnailCaptureStub();
