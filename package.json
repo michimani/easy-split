@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "package": "npm run build && node ./scripts/package-zip.mjs",
     "preview": "vite preview",
     "fmt": "npx @biomejs/biome format --write ./src",
     "fmt:check": "npx @biomejs/biome format ./src",
