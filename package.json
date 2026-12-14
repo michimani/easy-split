@@ -6,11 +6,13 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "typecheck": "tsc",
     "package": "npm run build && node ./scripts/package-zip.mjs",
     "preview": "vite preview",
     "fmt": "npx @biomejs/biome format --write ./src",
     "fmt:check": "npx @biomejs/biome format ./src",
-    "lint": "npx @biomejs/biome lint ./src"
+    "lint": "npx @biomejs/biome lint ./src",
+    "ci": "npm run fmt:check && npm run lint && npm run typecheck && npm run build"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",

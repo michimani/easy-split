@@ -29,13 +29,31 @@ Requires **Chrome 155+** (native `chrome.tabs.createSplit` API).
 
 After code changes, run `npm run build` again and click **Reload** on the extension card.
 
-## CI artifacts
+## CI
 
-On every push to `main` (and on pull requests), GitHub Actions runs [`.github/workflows/build-extension.yml`](.github/workflows/build-extension.yml):
+### Quality gates (PRs / `main`)
 
-1. `npm ci` + `npm run build`
-2. Uploads an Actions artifact named **`easy-split-extension`** (`dist/` + zip) — download from the workflow run’s **Artifacts** section (kept 90 days)
-3. On **`main` only**, also publishes/updates a GitHub Release for the current `package.json` version with `easy-split-latest.zip` and a versioned zip
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request and on pushes to `main`:
+
+| Check name | Job | Steps |
+|------------|-----|--------|
+| **`Lint`** | `lint` | `npm ci` → `fmt:check` → `lint` |
+| **`Typecheck`** | `typecheck` | `npm ci` → `typecheck` |
+| **`Build`** | `build` | `npm ci` → `build` → package zip → artifact `easy-split-ci-build` |
+| **`CI`** | `ci` | Aggregate — fails unless Lint, Typecheck, and Build all succeed |
+
+**Branch protection:** require status check **`CI`** on `main` (Settings → Branches). Step-by-step: [`docs/required-status-checks.md`](docs/required-status-checks.md).  
+(This agent cannot enable branch protection via API without admin access.)
+
+Local: `npm run ci` (fmt + lint + typecheck + build).
+
+### Release artifacts (`main` only)
+
+[`.github/workflows/build-extension.yml`](.github/workflows/build-extension.yml) on push to `main` (and `workflow_dispatch`):
+
+1. `npm ci` + `npm run build` + zip
+2. Uploads Actions artifact **`easy-split-extension`** (90 days)
+3. Publishes/updates a GitHub Release for the current `package.json` version (`easy-split-latest.zip` + versioned zip)
 
 Manual re-run: **Actions → Build extension → Run workflow**.
 
