@@ -1,4 +1,4 @@
-const DEFAULT_TITLE = "Split with next tab";
+const DEFAULT_TITLE = "Easy Split — pick a tab";
 const FEEDBACK_CLEAR_MS = 3500;
 
 let clearTimer: ReturnType<typeof setTimeout> | undefined;

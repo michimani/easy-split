@@ -1,6 +1,6 @@
 # Easy Split
 
-One-click Chrome **Split View** with the next neighboring tab (`index + 1`).
+Chrome **Split View** helper: pick any eligible tab to pair with the active one, or one-click the next neighbor (`index + 1`).
 
 Requires **Chrome 155+** (native `chrome.tabs.createSplit` API).
 
@@ -63,27 +63,36 @@ Manual re-run: **Actions → Build extension → Run workflow**.
 |------|--------|
 | Browser | Google Chrome **155** or newer |
 | Manifest | V3 |
-| Extra permissions | `notifications` (failure / success feedback) |
+| Permissions | `notifications`, `tabs` |
+| Host access | `<all_urls>` (last-active thumbnail capture only) |
 
 Split orientation (side-by-side vs stacked) follows Chrome’s default; extensions cannot set it via API.
 
-## How to use (neighbor one-click)
+This extension does **not** use `chrome.debugger`. Hover previews are **cached last-active screenshots**, not live captures of inactive tabs.
 
-1. Focus a tab that has another tab immediately after it in the same window (to the right on a horizontal strip, or below on a vertical strip).
-2. Click the **Easy Split** toolbar icon, **or** use the keyboard shortcut **Alt+Shift+S** (customize under `chrome://extensions/shortcuts`).
-3. Chrome puts the active tab and that neighbor into Split View.
+## How to use
+
+### Tab picker (toolbar)
+
+1. Click the **Easy Split** toolbar icon.
+2. The popup lists eligible tabs in the current window (same pin state and tab group; not already split).
+3. The next tab (`index + 1`) is marked **Next** when eligible.
+4. **Hover** a candidate to see its **last-active thumbnail** (captured when that tab was focused). If you have never focused it since install/reload, only title/URL show until you do.
+5. **Click** a candidate to move it beside the active tab (when needed) and call `createSplit`.
+
+### Neighbor one-click (shortcut)
+
+1. Focus a tab that has another tab immediately after it.
+2. Press **Alt+Shift+S** (customize under `chrome://extensions/shortcuts`).
+3. Chrome puts the active tab and that neighbor into Split View — no picker.
 
 Both tabs must:
 
-- sit next to each other (`index + 1`)
 - share the same pin state and tab group
 - not already be in a split
+- (for the shortcut) sit next to each other (`index + 1`); the picker will move a chosen tab beside the active one first
 
-If something blocks the split, the toolbar badge and a short notification explain why (no neighbor, pin/group mismatch, already split, API missing, etc.).
-
-## What’s next
-
-A **tab picker** (choose any eligible tab, with last-active thumbnail previews on hover) is planned for a follow-up. This MVP is neighbor one-click only.
+If something blocks the split, the toolbar badge and a short notification explain why.
 
 ## Develop
 
