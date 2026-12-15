@@ -47,15 +47,31 @@ After code changes, run `npm run build` again and click **Reload** on the extens
 
 Local: `npm run ci` (fmt + lint + typecheck + build).
 
-### Release artifacts (`main` only)
+### Releases (tagpr)
 
-[`.github/workflows/build-extension.yml`](.github/workflows/build-extension.yml) on push to `main` (and `workflow_dispatch`):
+Versioning and GitHub Releases are driven by [Songmu/tagpr](https://github.com/Songmu/tagpr):
 
-1. `npm ci` + `npm run build` + zip
-2. Uploads Actions artifact **`easy-split-extension`** (90 days)
-3. Publishes/updates a GitHub Release for the current `package.json` version (`easy-split-latest.zip` + versioned zip)
+1. Push (or merge) to `main` → [`.github/workflows/tagpr.yml`](.github/workflows/tagpr.yml) creates or updates a **release pull request** (`tagpr` label) with the next SemVer, changelog, and version bumps (`package.json` + `public/manifest.json`).
+2. Merge that release PR when you are ready to ship.
+3. The next tagpr run on `main` creates the `v*` tag and a GitHub Release, then builds the extension and uploads `easy-split-latest.zip` + a versioned zip as release assets.
 
-Manual re-run: **Actions → Build extension → Run workflow**.
+Config: [`.tagpr`](.tagpr), release-note categories: [`.github/release.yml`](.github/release.yml).
+
+Bump hints: add `tagpr:minor` / `tagpr:major` (or `minor` / `major` on merged PRs) before merging the release PR. Edit the version files in the release PR to override the proposed version.
+
+### Release artifacts
+
+[`.github/workflows/build-extension.yml`](.github/workflows/build-extension.yml):
+
+| Trigger | What it does |
+|---------|----------------|
+| Push to `main` | Build + Actions artifact **`easy-split-extension`** (90 days) |
+| Tag `v*` | Build + upload zips to that GitHub Release (for App-token / manual tags) |
+| `workflow_dispatch` | Same; optional `release_tag` input re-uploads assets without re-tagging |
+
+Tags created with the default `GITHUB_TOKEN` do **not** start other workflows; tagpr attaches assets in the same job after tagging. A separate tag-triggered upload needs a [GitHub App installation token](https://github.com/Songmu/tagpr/blob/main/docs/guides/tag-and-release.md) (optional).
+
+**One-time repo setting:** Settings → Actions → General → Workflow permissions → enable **Allow GitHub Actions to create and approve pull requests** (required for tagpr + `GITHUB_TOKEN`).
 
 ## Requirements
 

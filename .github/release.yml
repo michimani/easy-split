@@ -1,0 +1,34 @@
+# Categories for GitHub-generated release notes (used by tagpr changelog + releases).
+# https://docs.github.com/en/repositories/releasing-projects-on-github/automatically-generated-release-notes
+changelog:
+  exclude:
+    labels:
+      - tagpr
+  categories:
+    - title: Features
+      labels:
+        - enhancement
+      exclude:
+        labels:
+          - dependencies
+    - title: Fixes
+      labels:
+        - bug
+      exclude:
+        labels:
+          - dependencies
+    - title: Documentation
+      labels:
+        - documentation
+      exclude:
+        labels:
+          - dependencies
+    - title: Other Changes
+      labels:
+        - "*"
+      exclude:
+        labels:
+          - dependencies
+    - title: Dependency Updates
+      labels:
+        - dependencies

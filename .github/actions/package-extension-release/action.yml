@@ -1,0 +1,88 @@
+name: Package extension release
+description: Build the Chrome extension zip and optionally upload it to a GitHub Release.
+inputs:
+  tag:
+    description: Release tag (for example v1.2.3). Required when upload_release is true.
+    required: false
+    default: ""
+  upload_release:
+    description: When true, upload zip assets to the GitHub Release for inputs.tag.
+    required: false
+    default: "false"
+  github_token:
+    description: Token used by gh when uploading release assets.
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: "22"
+        cache: npm
+
+    - name: Install dependencies
+      shell: bash
+      run: npm ci
+
+    - name: Build
+      shell: bash
+      run: npm run build
+
+    - name: Package zip
+      id: package
+      shell: bash
+      run: |
+        VERSION=$(node -p "require('./package.json').version")
+        SHORT_SHA="${GITHUB_SHA::7}"
+        ZIP_NAME="easy-split-v${VERSION}-${SHORT_SHA}.zip"
+        mkdir -p artifacts
+        (cd dist && zip -r "../artifacts/${ZIP_NAME}" .)
+        cp "artifacts/${ZIP_NAME}" artifacts/easy-split-latest.zip
+        echo "zip_name=${ZIP_NAME}" >> "$GITHUB_OUTPUT"
+        echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+        echo "Packaged artifacts/${ZIP_NAME}"
+
+    - name: Upload Actions artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: easy-split-extension
+        path: |
+          dist/
+          artifacts/*.zip
+        if-no-files-found: error
+        retention-days: 90
+
+    - name: Upload GitHub Release assets
+      if: inputs.upload_release == 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github_token }}
+        TAG: ${{ inputs.tag }}
+        ZIP_NAME: ${{ steps.package.outputs.zip_name }}
+      run: |
+        if [ -z "${TAG}" ]; then
+          echo "tag input is required when upload_release=true" >&2
+          exit 1
+        fi
+        if [ -z "${GH_TOKEN}" ]; then
+          echo "github_token input is required when upload_release=true" >&2
+          exit 1
+        fi
+        # Retry-safe: clobber replaces assets if this step is re-run after a partial failure.
+        for attempt in 1 2 3 4 5; do
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            break
+          fi
+          if [ "${attempt}" -eq 5 ]; then
+            echo "Release ${TAG} was not found after waiting" >&2
+            exit 1
+          fi
+          echo "Waiting for release ${TAG} (attempt ${attempt})..."
+          sleep $((attempt * 2))
+        done
+        gh release upload "${TAG}" \
+          "artifacts/${ZIP_NAME}" \
+          artifacts/easy-split-latest.zip \
+          --clobber

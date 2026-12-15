@@ -1,0 +1,40 @@
+# Continuous release preparation + tagging via Songmu/tagpr.
+# When a release PR merges, tagpr tags main and creates a GitHub Release;
+# this workflow then attaches the extension zip (GITHUB_TOKEN cannot start
+# a separate tag-triggered workflow).
+name: tagpr
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: read
+
+jobs:
+  tagpr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # tagpr must use GITHUB_TOKEN from env for git operations.
+          persist-credentials: false
+
+      - name: Run tagpr
+        id: tagpr
+        uses: Songmu/tagpr@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Package and upload extension to GitHub Release
+        if: steps.tagpr.outputs.tag != ''
+        uses: ./.github/actions/package-extension-release
+        with:
+          tag: ${{ steps.tagpr.outputs.tag }}
+          upload_release: "true"
+          github_token: ${{ secrets.GITHUB_TOKEN }}
