@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Easy Split",
   "description": "Split View with the next tab or a chosen tab, with last-active thumbnail previews.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "minimum_chrome_version": "155",
   "icons": {
     "16": "images/icon-16.png",
