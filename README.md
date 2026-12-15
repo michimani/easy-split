@@ -121,6 +121,12 @@ npm run lint
 npm run fmt
 ```
 
+### Dependency updates (Renovate)
+
+[`renovate.json5`](renovate.json5) configures [Mend Renovate](https://docs.renovatebot.com/) (`config:best-practices`, weekly schedule, npm non-major grouping). Updates wait **7 days** after release (`minimumReleaseAge`) before PRs are opened.
+
+**One-time setup:** install the [Renovate GitHub App](https://github.com/apps/renovate) on this repository (select `michimani/easy-split`). Config alone does not run updates until the app is installed.
+
 ## License
 
 [MIT](LICENSE)
