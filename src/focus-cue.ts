@@ -127,10 +127,15 @@ async function clearCueForTab(tabId: number): Promise<void> {
 	const original = originalTitles.get(tabId);
 	originalTitles.delete(tabId);
 
-	await Promise.all([
-		chrome.action.setBadgeText({ text: "", tabId }).catch(() => undefined),
-		chrome.action.setTitle({ title: "", tabId }).catch(() => undefined),
-	]);
+	// While ephemeral OK/error feedback is showing, do not blank the tab badge —
+	// setBadgeText({ text: "", tabId }) would hide the global/tab feedback on
+	// the current tab until the user switches away.
+	if (!badgeSuspended) {
+		await Promise.all([
+			chrome.action.setBadgeText({ text: "", tabId }).catch(() => undefined),
+			chrome.action.setTitle({ title: "", tabId }).catch(() => undefined),
+		]);
+	}
 
 	if (original !== undefined) {
 		await setDocumentTitle(tabId, original);
@@ -204,16 +209,6 @@ export async function syncFocusCue(): Promise<void> {
 	for (const tab of shouldCue.values()) {
 		await applyCueToTab(tab);
 	}
-}
-
-/** Drop tab-scoped focus badges so a global feedback badge is visible. */
-export async function suspendFocusBadges(): Promise<void> {
-	const ids = [...badgedTabIds];
-	await Promise.all(
-		ids.map((tabId) =>
-			chrome.action.setBadgeText({ text: "", tabId }).catch(() => undefined),
-		),
-	);
 }
 
 /**
