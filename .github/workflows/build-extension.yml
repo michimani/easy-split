@@ -1,10 +1,20 @@
-# Packaging + GitHub Release for main. PR quality gates live in ci.yml.
+# Packaging for main (Actions artifacts) and tagged releases (GitHub Release assets).
+# Version tags / GitHub Releases are owned by tagpr (.github/workflows/tagpr.yml).
+# Tag pushes from GITHUB_TOKEN do not start workflows; tagpr attaches assets in-job.
+# This workflow still listens for tags so a GitHub App token (or manual tag) path works,
+# and workflow_dispatch can re-upload assets for an existing tag without re-tagging.
 name: Build extension
 
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing GitHub Release tag to upload zips to (leave empty for artifact-only).
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -16,65 +26,24 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build
-        run: npm run build
-
-      - name: Package zip
+      - name: Resolve release tag
+        id: meta
         run: |
-          VERSION=$(node -p "require('./package.json').version")
-          SHORT_SHA="${GITHUB_SHA::7}"
-          ZIP_NAME="easy-split-v${VERSION}-${SHORT_SHA}.zip"
-          echo "ZIP_NAME=${ZIP_NAME}" >> "$GITHUB_ENV"
-          echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
-          (cd dist && zip -r "../${ZIP_NAME}" .)
-          mkdir -p artifacts
-          cp "${ZIP_NAME}" "artifacts/${ZIP_NAME}"
-          cp "${ZIP_NAME}" "artifacts/easy-split-latest.zip"
-
-      - name: Upload Actions artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: easy-split-extension
-          path: |
-            dist/
-            artifacts/*.zip
-          if-no-files-found: error
-          retention-days: 90
-
-      - name: Publish GitHub Release (main push only)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          TAG="v${VERSION}"
-          TITLE="Easy Split ${TAG}"
-          NOTES="$(cat <<EOF
-          Automated build from \`${GITHUB_SHA}\` on \`main\`.
-
-          ## Install
-          1. Download \`easy-split-latest.zip\` (or the versioned zip).
-          2. Unzip it.
-          3. In Chrome 155+, open \`chrome://extensions\`, enable Developer mode, **Load unpacked**, and select the unzipped folder.
-          EOF
-          )"
-          if gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" \
-              "artifacts/${ZIP_NAME}" \
-              artifacts/easy-split-latest.zip \
-              --clobber
-          else
-            gh release create "${TAG}" \
-              "artifacts/${ZIP_NAME}" \
-              artifacts/easy-split-latest.zip \
-              --title "${TITLE}" \
-              --notes "${NOTES}"
+          TAG=""
+          UPLOAD="false"
+          if [ "${GITHUB_EVENT_NAME}" = "push" ] && [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+            UPLOAD="true"
+          elif [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] && [ -n "${{ inputs.release_tag }}" ]; then
+            TAG="${{ inputs.release_tag }}"
+            UPLOAD="true"
           fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "upload_release=${UPLOAD}" >> "$GITHUB_OUTPUT"
+
+      - name: Package extension
+        uses: ./.github/actions/package-extension-release
+        with:
+          tag: ${{ steps.meta.outputs.tag }}
+          upload_release: ${{ steps.meta.outputs.upload_release }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}

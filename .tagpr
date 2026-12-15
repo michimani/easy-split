@@ -1,0 +1,8 @@
+[tagpr]
+	# Release branch (must match the tagpr workflow push trigger).
+	releaseBranch = main
+	# Keep package.json and the Chrome extension manifest in sync.
+	versionFile = package.json,public/manifest.json
+	vPrefix = true
+	# Sync package-lock.json root version after version files are updated.
+	postVersionCommand = node ./scripts/sync-lockfile-version.mjs

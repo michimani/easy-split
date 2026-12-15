@@ -25,7 +25,7 @@ If you prefer separate required checks instead of (or in addition to) the aggreg
 | **`Typecheck`** | `npm ci` → `npm run typecheck` |
 | **`Build`** | `npm ci` → `npm run build` → package zip + upload artifact |
 
-Do **not** require `Build extension` / release jobs for PR merge gates; that workflow (`.github/workflows/build-extension.yml`) is for packaging and GitHub Releases on `main`.
+Do **not** require `Build extension`, `tagpr`, or other release jobs for PR merge gates. Packaging lives in `.github/workflows/build-extension.yml`; version tags and GitHub Releases are owned by `.github/workflows/tagpr.yml`.
 
 ## Local equivalents
 
