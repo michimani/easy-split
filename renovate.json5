@@ -1,9 +1,12 @@
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   extends: [
-    // recommended + Action digests, pinDevDependencies, weekly lockfile maintenance,
+    // recommended + docker digests, pinDevDependencies, weekly lockfile maintenance,
     // and security:minimumReleaseAgeNpm (3 days — overridden below to 7)
     "config:best-practices",
+    // Explicit best practice: pin GitHub Actions to commit SHA digests, not mutable tags
+    // (also included via config:best-practices; kept here so the policy is obvious)
+    "helpers:pinGitHubActionDigests",
     "schedule:weekly",
   ],
   labels: ["dependencies"],
@@ -22,6 +25,13 @@
       matchManagers: ["npm"],
       matchUpdateTypes: ["minor", "patch"],
       groupName: "npm non-major",
+    },
+    {
+      description:
+        "Pin GitHub Actions / reusable workflows to immutable commit SHAs (not mutable tags)",
+      matchManagers: ["github-actions"],
+      matchDepTypes: ["action", "workflow"],
+      pinDigests: true,
     },
   ],
 }
