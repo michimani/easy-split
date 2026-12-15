@@ -6,11 +6,23 @@ export type SplitFailureReason =
 	| "pinned_mismatch"
 	| "group_mismatch"
 	| "neighbor_already_split"
+	| "target_missing"
+	| "target_self"
+	| "target_wrong_window"
 	| "create_failed";
 
 export type SplitResult =
 	| { ok: true; splitViewId: number }
 	| { ok: false; reason: SplitFailureReason; detail?: string };
+
+export type SplitCandidate = {
+	id: number;
+	title: string;
+	url: string;
+	favIconUrl?: string;
+	index: number;
+	isNeighbor: boolean;
+};
 
 function isInSplit(tab: chrome.tabs.Tab): boolean {
 	const none =
@@ -28,6 +40,118 @@ function hasCreateSplit(): boolean {
 	return typeof chrome.tabs.createSplit === "function";
 }
 
+function samePinAndGroup(
+	a: chrome.tabs.Tab,
+	b: chrome.tabs.Tab,
+): SplitFailureReason | null {
+	if (a.pinned !== b.pinned) {
+		return "pinned_mismatch";
+	}
+	if (a.groupId !== b.groupId) {
+		return "group_mismatch";
+	}
+	return null;
+}
+
+async function getActiveTab(): Promise<chrome.tabs.Tab | undefined> {
+	// Service worker / popup messaging: prefer last focused browser window.
+	const [active] = await chrome.tabs.query({
+		active: true,
+		lastFocusedWindow: true,
+	});
+	return active;
+}
+
+/**
+ * Tabs in the same window that can pair with the active tab via createSplit
+ * (after an optional move). Neighbor (`index + 1`) is marked when present.
+ */
+export async function listSplitCandidates(): Promise<{
+	active: chrome.tabs.Tab | undefined;
+	candidates: SplitCandidate[];
+	blockedReason?: SplitFailureReason;
+}> {
+	const active = await getActiveTab();
+	if (!active?.id) {
+		return {
+			active: undefined,
+			candidates: [],
+			blockedReason: "no_active_tab",
+		};
+	}
+
+	if (isInSplit(active)) {
+		return { active, candidates: [], blockedReason: "already_split" };
+	}
+
+	const tabs = await chrome.tabs.query({ windowId: active.windowId });
+	const neighborIndex = active.index + 1;
+	const candidates: SplitCandidate[] = [];
+
+	for (const tab of tabs) {
+		if (tab.id === undefined || tab.id === active.id) {
+			continue;
+		}
+		if (isInSplit(tab)) {
+			continue;
+		}
+		if (samePinAndGroup(active, tab) !== null) {
+			continue;
+		}
+		candidates.push({
+			id: tab.id,
+			title: tab.title?.trim() || "Untitled",
+			url: tab.url || "",
+			favIconUrl: tab.favIconUrl,
+			index: tab.index,
+			isNeighbor: tab.index === neighborIndex,
+		});
+	}
+
+	candidates.sort((a, b) => {
+		if (a.isNeighbor !== b.isNeighbor) {
+			return a.isNeighbor ? -1 : 1;
+		}
+		return a.index - b.index;
+	});
+
+	return { active, candidates };
+}
+
+/**
+ * Move `otherTabId` so it sits at active.index + 1 (accounting for index shifts).
+ */
+async function moveBesideActive(
+	active: chrome.tabs.Tab,
+	other: chrome.tabs.Tab,
+): Promise<void> {
+	if (active.id === undefined || other.id === undefined) {
+		return;
+	}
+	if (other.index === active.index + 1) {
+		return;
+	}
+
+	// If the other tab is to the left of active, moving it right shifts active down by 1.
+	const targetIndex =
+		other.index < active.index ? active.index : active.index + 1;
+
+	await chrome.tabs.move(other.id, { index: targetIndex });
+}
+
+async function createSplitPair(
+	activeId: number,
+	otherId: number,
+): Promise<SplitResult> {
+	try {
+		const splitViewId = await chrome.tabs.createSplit([activeId, otherId]);
+		return { ok: true, splitViewId };
+	} catch (err) {
+		const detail = err instanceof Error ? err.message : String(err);
+		return { ok: false, reason: "create_failed", detail };
+	}
+}
+
 /**
  * Split the active tab with the same-window neighbor at index + 1.
  * Does not move tabs or change pin/group state.
@@ -37,10 +161,7 @@ export async function splitWithNeighbor(): Promise<SplitResult> {
 		return { ok: false, reason: "api_missing" };
 	}
 
-	const [active] = await chrome.tabs.query({
-		active: true,
-		currentWindow: true,
-	});
+	const active = await getActiveTab();
 
 	if (!active?.id) {
 		return { ok: false, reason: "no_active_tab" };
@@ -57,25 +178,73 @@ export async function splitWithNeighbor(): Promise<SplitResult> {
 		return { ok: false, reason: "no_neighbor" };
 	}
 
-	if (neighbor.pinned !== active.pinned) {
-		return { ok: false, reason: "pinned_mismatch" };
-	}
-
-	if (neighbor.groupId !== active.groupId) {
-		return { ok: false, reason: "group_mismatch" };
+	const mismatch = samePinAndGroup(active, neighbor);
+	if (mismatch) {
+		return { ok: false, reason: mismatch };
 	}
 
 	if (isInSplit(neighbor)) {
 		return { ok: false, reason: "neighbor_already_split" };
 	}
 
+	return createSplitPair(active.id, neighbor.id);
+}
+
+/**
+ * Split the active tab with a chosen same-window tab.
+ * Moves the chosen tab beside the active one when needed.
+ */
+export async function splitWithTab(otherTabId: number): Promise<SplitResult> {
+	if (!hasCreateSplit()) {
+		return { ok: false, reason: "api_missing" };
+	}
+
+	const active = await getActiveTab();
+
+	if (!active?.id) {
+		return { ok: false, reason: "no_active_tab" };
+	}
+
+	if (active.id === otherTabId) {
+		return { ok: false, reason: "target_self" };
+	}
+
+	if (isInSplit(active)) {
+		return { ok: false, reason: "already_split" };
+	}
+
+	let other: chrome.tabs.Tab;
 	try {
-		const splitViewId = await chrome.tabs.createSplit([active.id, neighbor.id]);
-		return { ok: true, splitViewId };
+		other = await chrome.tabs.get(otherTabId);
+	} catch {
+		return { ok: false, reason: "target_missing" };
+	}
+
+	if (other.id === undefined) {
+		return { ok: false, reason: "target_missing" };
+	}
+
+	if (other.windowId !== active.windowId) {
+		return { ok: false, reason: "target_wrong_window" };
+	}
+
+	const mismatch = samePinAndGroup(active, other);
+	if (mismatch) {
+		return { ok: false, reason: mismatch };
+	}
+
+	if (isInSplit(other)) {
+		return { ok: false, reason: "neighbor_already_split" };
+	}
+
+	try {
+		await moveBesideActive(active, other);
 	} catch (err) {
 		const detail = err instanceof Error ? err.message : String(err);
 		return { ok: false, reason: "create_failed", detail };
 	}
+
+	return createSplitPair(active.id, other.id);
 }
 
 export function failureMessage(result: Extract<SplitResult, { ok: false }>): {
@@ -107,7 +276,7 @@ export function failureMessage(result: Extract<SplitResult, { ok: false }>): {
 		case "neighbor_already_split":
 			return {
 				badge: "Spl",
-				message: "The next tab is already in a split view.",
+				message: "That tab is already in a split view.",
 			};
 		case "pinned_mismatch":
 			return {
@@ -119,6 +288,21 @@ export function failureMessage(result: Extract<SplitResult, { ok: false }>): {
 			return {
 				badge: "G",
 				message: "Tab group differs. Both tabs must share the same group.",
+			};
+		case "target_missing":
+			return {
+				badge: "!",
+				message: "That tab is no longer available.",
+			};
+		case "target_self":
+			return {
+				badge: "!",
+				message: "Pick a different tab to split with.",
+			};
+		case "target_wrong_window":
+			return {
+				badge: "!",
+				message: "Choose a tab in the same window.",
 			};
 		case "create_failed":
 			return {
