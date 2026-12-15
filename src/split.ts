@@ -25,7 +25,7 @@ export type SplitCandidate = {
 	isNeighbor: boolean;
 };
 
-function isInSplit(tab: chrome.tabs.Tab): boolean {
+export function isInSplit(tab: chrome.tabs.Tab): boolean {
 	const none =
 		typeof chrome.tabs.SPLIT_VIEW_ID_NONE === "number"
 			? chrome.tabs.SPLIT_VIEW_ID_NONE
