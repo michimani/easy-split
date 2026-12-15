@@ -84,15 +84,15 @@ This extension does **not** use `chrome.debugger`. Hover previews are **cached l
 
 1. Focus a tab that has another tab immediately after it.
 2. Press **Alt+Shift+S** (customize under `chrome://extensions/shortcuts`).
-3. Chrome puts the active tab and that neighbor into Split View — no picker.
+3. If the active tab is **already in a Split View**, Chrome leaves the split (`tabs.unsplit`). Otherwise it puts the active tab and that neighbor into Split View — no picker.
 
-Both tabs must:
+To create a split, both tabs must:
 
 - share the same pin state and tab group
 - not already be in a split
 - (for the shortcut) sit next to each other (`index + 1`); the picker will move a chosen tab beside the active one first
 
-If something blocks the split, the toolbar badge and a short notification explain why.
+If something blocks the split or unsplit, the toolbar badge and a short notification explain why.
 
 ## Develop
 

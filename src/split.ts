@@ -9,10 +9,11 @@ export type SplitFailureReason =
 	| "target_missing"
 	| "target_self"
 	| "target_wrong_window"
-	| "create_failed";
+	| "create_failed"
+	| "unsplit_failed";
 
 export type SplitResult =
-	| { ok: true; splitViewId: number }
+	| { ok: true; splitViewId: number; action?: "split" | "unsplit" }
 	| { ok: false; reason: SplitFailureReason; detail?: string };
 
 export type SplitCandidate = {
@@ -38,6 +39,10 @@ function isInSplit(tab: chrome.tabs.Tab): boolean {
 
 function hasCreateSplit(): boolean {
 	return typeof chrome.tabs.createSplit === "function";
+}
+
+function hasUnsplit(): boolean {
+	return typeof chrome.tabs.unsplit === "function";
 }
 
 function samePinAndGroup(
@@ -145,11 +150,52 @@ async function createSplitPair(
 ): Promise<SplitResult> {
 	try {
 		const splitViewId = await chrome.tabs.createSplit([activeId, otherId]);
-		return { ok: true, splitViewId };
+		return { ok: true, splitViewId, action: "split" };
 	} catch (err) {
 		const detail = err instanceof Error ? err.message : String(err);
 		return { ok: false, reason: "create_failed", detail };
 	}
+}
+
+async function unsplitActiveTab(active: chrome.tabs.Tab): Promise<SplitResult> {
+	if (!hasUnsplit()) {
+		return { ok: false, reason: "api_missing" };
+	}
+
+	const splitViewId = active.splitViewId;
+	if (
+		splitViewId === undefined ||
+		!Number.isFinite(splitViewId) ||
+		!isInSplit(active)
+	) {
+		return { ok: false, reason: "unsplit_failed", detail: "No split view id." };
+	}
+
+	try {
+		await chrome.tabs.unsplit(splitViewId);
+		return { ok: true, splitViewId, action: "unsplit" };
+	} catch (err) {
+		const detail = err instanceof Error ? err.message : String(err);
+		return { ok: false, reason: "unsplit_failed", detail };
+	}
+}
+
+/**
+ * Shortcut toggle: leave Split View when the active tab is already split;
+ * otherwise split with the same-window neighbor at index + 1.
+ */
+export async function toggleNeighborSplit(): Promise<SplitResult> {
+	const active = await getActiveTab();
+
+	if (!active?.id) {
+		return { ok: false, reason: "no_active_tab" };
+	}
+
+	if (isInSplit(active)) {
+		return unsplitActiveTab(active);
+	}
+
+	return splitWithNeighbor();
 }
 
 /**
@@ -310,6 +356,13 @@ export function failureMessage(result: Extract<SplitResult, { ok: false }>): {
 				message: result.detail
 					? `Split failed: ${result.detail}`
 					: "Split failed.",
+			};
+		case "unsplit_failed":
+			return {
+				badge: "!",
+				message: result.detail
+					? `Could not leave split: ${result.detail}`
+					: "Could not leave split view.",
 			};
 	}
 }

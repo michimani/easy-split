@@ -26,7 +26,7 @@
         "default": "Alt+Shift+S",
         "mac": "Alt+Shift+S"
       },
-      "description": "Split the active tab with the next neighboring tab"
+      "description": "Toggle split with the next tab (or leave split if already split)"
     }
   },
   "permissions": ["notifications", "tabs"],
