@@ -11,6 +11,7 @@ import {
 	listSplitCandidates,
 	splitWithNeighbor,
 	splitWithTab,
+	toggleNeighborSplit,
 } from "./split";
 import {
 	getCachedThumbnail,
@@ -19,11 +20,15 @@ import {
 
 const COMMAND_SPLIT = "split-with-neighbor";
 
-async function runSplitWithNeighbor(): Promise<void> {
-	const result = await splitWithNeighbor();
+async function runToggleNeighborSplit(): Promise<void> {
+	const result = await toggleNeighborSplit();
 
 	if (result.ok) {
-		await showFeedback("ok", "OK", "Split with the next tab.");
+		const message =
+			result.action === "unsplit"
+				? "Left split view."
+				: "Split with the next tab.";
+		await showFeedback("ok", "OK", message);
 		return;
 	}
 
@@ -46,7 +51,7 @@ async function runSplitWithTab(tabId: number): Promise<SplitActionResponse> {
 
 chrome.commands.onCommand.addListener((command) => {
 	if (command === COMMAND_SPLIT) {
-		void runSplitWithNeighbor();
+		void runToggleNeighborSplit();
 	}
 });
 
