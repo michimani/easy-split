@@ -1,4 +1,5 @@
 import { showFeedback } from "./feedback";
+import { installFocusCue, syncFocusCue } from "./focus-cue";
 import {
 	type ExtensionRequest,
 	type GetThumbnailResponse,
@@ -29,6 +30,7 @@ async function runToggleNeighborSplit(): Promise<void> {
 				? "Left split view."
 				: "Split with the next tab.";
 		await showFeedback("ok", "OK", message);
+		await syncFocusCue();
 		return;
 	}
 
@@ -41,6 +43,7 @@ async function runSplitWithTab(tabId: number): Promise<SplitActionResponse> {
 
 	if (result.ok) {
 		await showFeedback("ok", "OK", "Split view created.");
+		await syncFocusCue();
 		return result;
 	}
 
@@ -83,6 +86,7 @@ chrome.runtime.onMessage.addListener(
 					const result = await splitWithNeighbor();
 					if (result.ok) {
 						await showFeedback("ok", "OK", "Split with the next tab.");
+						await syncFocusCue();
 					} else {
 						const { badge, message: text } = failureMessage(result);
 						await showFeedback("error", badge, text);
@@ -104,3 +108,4 @@ chrome.runtime.onMessage.addListener(
 );
 
 installThumbnailCaptureStub();
+installFocusCue();

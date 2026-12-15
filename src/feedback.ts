@@ -1,3 +1,9 @@
+import {
+	setFocusCueBadgeSuspended,
+	suspendFocusBadges,
+	syncFocusCue,
+} from "./focus-cue";
+
 const DEFAULT_TITLE = "Easy Split — pick a tab";
 const FEEDBACK_CLEAR_MS = 3500;
 
@@ -24,6 +30,10 @@ export async function showFeedback(
 		clearTimer = undefined;
 	}
 
+	// Tab-scoped focus badges win over the global badge; clear them briefly.
+	setFocusCueBadgeSuspended(true);
+	await suspendFocusBadges();
+
 	await Promise.all([
 		chrome.action.setBadgeText({ text: badge }),
 		chrome.action.setBadgeBackgroundColor({ color: badgeColor(kind) }),
@@ -48,8 +58,10 @@ export async function showFeedback(
 
 export async function clearFeedback(): Promise<void> {
 	clearTimer = undefined;
+	setFocusCueBadgeSuspended(false);
 	await Promise.all([
 		chrome.action.setBadgeText({ text: "" }),
 		chrome.action.setTitle({ title: DEFAULT_TITLE }),
 	]);
+	await syncFocusCue();
 }

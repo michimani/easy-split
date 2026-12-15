@@ -29,7 +29,7 @@
       "description": "Toggle split with the next tab (or leave split if already split)"
     }
   },
-  "permissions": ["notifications", "tabs"],
+  "permissions": ["notifications", "tabs", "scripting"],
   "host_permissions": ["<all_urls>"],
   "background": {
     "service_worker": "assets/main.js",
