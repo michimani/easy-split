@@ -84,7 +84,7 @@ Tags created with the default `GITHUB_TOKEN` do **not** start other workflows; t
 
 Split orientation (side-by-side vs stacked) follows Chrome’s default; extensions cannot set it via API.
 
-Extensions cannot restyle Chrome’s native Split View chrome borders. Easy Split instead marks the **focused split pane** with a tab-scoped toolbar badge (`▶`) and a temporary `▶ ` title prefix, then restores the original title when that pane loses focus or leaves the split (`chrome://` and similar pages get the badge only).
+Extensions cannot restyle Chrome’s native Split View chrome borders. Easy Split instead marks the **focused split pane** with a tab-scoped toolbar badge and a temporary title prefix (`◀` / `◀ ` for the lower-index pane ≈ left, `▶` / `▶ ` for the higher-index pane ≈ right), then restores the original title when that pane loses focus or leaves the split (`chrome://` and similar pages get the badge only). Side is inferred from tab strip `index` among tabs that share `splitViewId` (no dedicated left/right API; Chrome’s default layout is side-by-side).
 
 This extension does **not** use `chrome.debugger`. Hover previews are **cached last-active screenshots**, not live captures of inactive tabs.
 

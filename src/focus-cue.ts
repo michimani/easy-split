@@ -3,24 +3,40 @@
  * Chrome chrome-UI borders are not customizable; instead we mark the focused
  * split pane with a tab-scoped action badge and a temporary title prefix,
  * restoring the original title when focus leaves the split.
+ *
+ * Left vs right uses tab strip `index` among tabs that share `splitViewId`
+ * (lower index → left / ◀, higher → right / ▶). There is no pane-side API;
+ * Chrome’s default split layout is side-by-side. Stacked layout still maps
+ * by strip order (primary = lower index).
  */
 
 import { isInSplit } from "./split";
 
-/** Visible in the tab strip while this pane is focused in a split. */
-export const FOCUS_TITLE_PREFIX = "▶ ";
+export type SplitSide = "left" | "right";
 
-/** Tab-scoped toolbar badge (short; Chrome truncates longer text). */
-export const FOCUS_BADGE = "▶";
+const TITLE_PREFIX: Record<SplitSide, string> = {
+	left: "◀ ",
+	right: "▶ ",
+};
+
+const BADGE: Record<SplitSide, string> = {
+	left: "◀",
+	right: "▶",
+};
 
 export const FOCUS_BADGE_COLOR = "#1565C0";
 
-const FOCUS_ACTION_TITLE = "Easy Split — focused split pane";
+const FOCUS_ACTION_TITLE: Record<SplitSide, string> = {
+	left: "Easy Split — focused left pane",
+	right: "Easy Split — focused right pane",
+};
 
 const UNSUPPORTED_URL =
 	/^(chrome|chrome-extension|chrome-search|chrome-untrusted|devtools|edge|about|view-source):/i;
 
-/** Original document titles before we applied FOCUS_TITLE_PREFIX. */
+const TITLE_PREFIXES = Object.values(TITLE_PREFIX);
+
+/** Original document titles before we applied a focus title prefix. */
 const originalTitles = new Map<number, string>();
 
 /** Tab ids that currently have a focus badge (title may be missing on restricted URLs). */
@@ -47,9 +63,44 @@ function canScriptUrl(url: string | undefined): boolean {
 }
 
 function stripFocusPrefix(title: string): string {
-	return title.startsWith(FOCUS_TITLE_PREFIX)
-		? title.slice(FOCUS_TITLE_PREFIX.length)
-		: title;
+	for (const prefix of TITLE_PREFIXES) {
+		if (title.startsWith(prefix)) {
+			return title.slice(prefix.length);
+		}
+	}
+	return title;
+}
+
+function hasFocusPrefix(title: string): boolean {
+	return TITLE_PREFIXES.some((prefix) => title.startsWith(prefix));
+}
+
+/**
+ * Among tabs in the same split, lower strip index ≈ left pane (Chrome default
+ * side-by-side). Falls back to "right" if the partner cannot be resolved.
+ */
+export async function resolveSplitSide(
+	tab: chrome.tabs.Tab,
+): Promise<SplitSide> {
+	if (
+		tab.id === undefined ||
+		tab.splitViewId === undefined ||
+		!isInSplit(tab)
+	) {
+		return "right";
+	}
+
+	const partners = await chrome.tabs.query({
+		windowId: tab.windowId,
+		splitViewId: tab.splitViewId,
+	});
+
+	if (partners.length < 2) {
+		return "right";
+	}
+
+	const sorted = [...partners].sort((a, b) => a.index - b.index);
+	return sorted[0]?.id === tab.id ? "left" : "right";
 }
 
 async function setDocumentTitle(
@@ -92,17 +143,18 @@ async function applyCueToTab(tab: chrome.tabs.Tab): Promise<void> {
 	}
 
 	const tabId = tab.id;
+	const side = await resolveSplitSide(tab);
 	badgedTabIds.add(tabId);
 
 	// Keep ephemeral OK/error feedback visible on the toolbar.
 	if (!badgeSuspended) {
 		await Promise.all([
-			chrome.action.setBadgeText({ text: FOCUS_BADGE, tabId }),
+			chrome.action.setBadgeText({ text: BADGE[side], tabId }),
 			chrome.action.setBadgeBackgroundColor({
 				color: FOCUS_BADGE_COLOR,
 				tabId,
 			}),
-			chrome.action.setTitle({ title: FOCUS_ACTION_TITLE, tabId }),
+			chrome.action.setTitle({ title: FOCUS_ACTION_TITLE[side], tabId }),
 		]);
 	}
 
@@ -115,13 +167,13 @@ async function applyCueToTab(tab: chrome.tabs.Tab): Promise<void> {
 
 	if (!originalTitles.has(tabId)) {
 		originalTitles.set(tabId, bare);
-	} else if (!current.startsWith(FOCUS_TITLE_PREFIX)) {
+	} else if (!hasFocusPrefix(current)) {
 		// Page (or navigation) replaced the title without our prefix.
 		originalTitles.set(tabId, bare);
 	}
 
 	const original = originalTitles.get(tabId) ?? bare;
-	const desired = FOCUS_TITLE_PREFIX + original;
+	const desired = TITLE_PREFIX[side] + original;
 	if (current !== desired) {
 		await setDocumentTitle(tabId, desired);
 	}
@@ -165,7 +217,7 @@ export async function suspendFocusBadges(): Promise<void> {
 }
 
 /**
- * Watch activation / split membership / title changes and keep cues in sync.
+ * Watch activation / split membership / title / index changes and keep cues in sync.
  */
 export function installFocusCue(): void {
 	chrome.tabs.onActivated.addListener(() => {
@@ -181,6 +233,10 @@ export function installFocusCue(): void {
 		) {
 			enqueueSync(() => syncFocusCue());
 		}
+	});
+
+	chrome.tabs.onMoved.addListener(() => {
+		enqueueSync(() => syncFocusCue());
 	});
 
 	chrome.tabs.onRemoved.addListener((tabId) => {
