@@ -1,5 +1,10 @@
 # Changelog
 
+## [v0.2.2](https://github.com/michimani/easy-split/compare/v0.2.1...v0.2.2) - 2026-12-19
+
+### Other Changes
+- Replace tab picker previews with search and Alt+Shift+P by @michimani in https://github.com/michimani/easy-split/pull/10
+
 ## [v0.2.1](https://github.com/michimani/easy-split/compare/v0.2.0...v0.2.1) - 2026-12-15
 
 ### Other Changes
