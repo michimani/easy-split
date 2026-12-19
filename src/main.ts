@@ -2,7 +2,6 @@ import { showFeedback } from "./feedback";
 import { installFocusCue, syncFocusCue } from "./focus-cue";
 import {
 	type ExtensionRequest,
-	type GetThumbnailResponse,
 	type ListCandidatesResponse,
 	MSG,
 	type SplitActionResponse,
@@ -14,10 +13,6 @@ import {
 	splitWithTab,
 	toggleNeighborSplit,
 } from "./split";
-import {
-	getCachedThumbnail,
-	installThumbnailCaptureStub,
-} from "./thumbnail-stub";
 
 const COMMAND_SPLIT = "split-with-neighbor";
 
@@ -74,14 +69,6 @@ chrome.runtime.onMessage.addListener(
 					sendResponse(response);
 					return;
 				}
-				case MSG.GET_THUMBNAIL: {
-					const response: GetThumbnailResponse = {
-						ok: true,
-						entry: getCachedThumbnail(message.tabId),
-					};
-					sendResponse(response);
-					return;
-				}
 				case MSG.SPLIT_NEIGHBOR: {
 					const result = await splitWithNeighbor();
 					if (result.ok) {
@@ -107,5 +94,4 @@ chrome.runtime.onMessage.addListener(
 	},
 );
 
-installThumbnailCaptureStub();
 installFocusCue();

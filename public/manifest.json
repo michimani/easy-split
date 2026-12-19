@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Easy Split",
-  "description": "Split View with the next tab or a chosen tab, with last-active thumbnail previews.",
+  "description": "Split View with the next tab or a chosen tab from a searchable picker.",
   "version": "0.2.1",
   "minimum_chrome_version": "155",
   "icons": {
@@ -27,6 +27,12 @@
         "mac": "Alt+Shift+S"
       },
       "description": "Toggle split with the next tab (or leave split if already split)"
+    },
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+P",
+        "mac": "Alt+Shift+P"
+      }
     }
   },
   "permissions": ["notifications", "tabs", "scripting"],

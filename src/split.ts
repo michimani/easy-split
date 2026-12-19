@@ -22,6 +22,7 @@ export type SplitCandidate = {
 	url: string;
 	favIconUrl?: string;
 	index: number;
+	lastAccessed: number;
 	isNeighbor: boolean;
 };
 
@@ -109,6 +110,7 @@ export async function listSplitCandidates(): Promise<{
 			url: tab.url || "",
 			favIconUrl: tab.favIconUrl,
 			index: tab.index,
+			lastAccessed: tab.lastAccessed ?? 0,
 			isNeighbor: tab.index === neighborIndex,
 		});
 	}
@@ -116,6 +118,9 @@ export async function listSplitCandidates(): Promise<{
 	candidates.sort((a, b) => {
 		if (a.isNeighbor !== b.isNeighbor) {
 			return a.isNeighbor ? -1 : 1;
+		}
+		if (a.lastAccessed !== b.lastAccessed) {
+			return b.lastAccessed - a.lastAccessed;
 		}
 		return a.index - b.index;
 	});
