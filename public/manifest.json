@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Easy Split",
   "description": "Split View with the next tab or a chosen tab from a searchable picker.",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "minimum_chrome_version": "155",
   "icons": {
     "16": "images/icon-16.png",
